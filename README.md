@@ -1,31 +1,26 @@
-﻿# Editor de saves do EA SPORTS FC
+﻿# EA SPORTS FC Save Editor
 
-O editor detecta as edições de EA SPORTS FC instaladas no Nintendo Switch pelo nome do jogo, sem uma lista fixa de anos. Se houver mais de uma edição com saves no perfil escolhido, selecione o jogo desejado na lista.
+The editor detects installed editions of EA SPORTS FC on Nintendo Switch by game title, without relying on a fixed list of release years. If the selected profile has saves for more than one edition, choose the game you want from the list.
 
-**Somente o EA SPORTS FC 27 foi testado**, com saves reais exportados do Switch e testes de leitura, edição e reversão em memória. A compatibilidade com outras edições, inclusive lançamentos futuros, pressupõe que elas mantenham o formato e a organização dos campos do FC 27. A validação no console ainda está pendente.
+**Only EA SPORTS FC 27 has been tested.** We used real saves exported from a Switch to test reading, editing, and reverting changes in memory. Compatibility with other editions, including future releases, depends on those games using the same save format and field layout as FC 27. On-console testing is still pending.
 
-Copie o NRO para `sdmc:/switch/nx-eafc-saveeditor/`, feche o jogo e abra o editor pelo Homebrew Menu em modo aplicativo no Atmosphère.
+Copy the NRO to `sdmc:/switch/nx-eafc-saveeditor/`, close the game, and launch the editor from the Homebrew Menu in application mode under Atmosphère.
 
-Escolha o perfil e abra o save pelo título. Em **Editar save**, pressione A no campo, digite no teclado do Switch e aceite. Selecione **Revisar alterações** para conferir os textos antigos e novos. Y grava e B volta. O editor hexadecimal continua disponível em **Avançado**.
+Choose a profile and open a save by title. On the **Edit Save** (**Editar save**) screen, select a field with **A**, enter a value using the Switch keyboard, and confirm. Select **Review Changes** (**Revisar alterações**) to compare the original and new values. Press **Y** to save or **B** to go back. The hex editor is available under **Advanced** (**Avançado**).
 
-## Campos reconhecidos
+## Supported fields
 
-O editor identifica o formato da carreira pelas seções do slot e pelos registros dentro do bloco Zstandard. L e R mudam de página na lista de campos. Selecione um campo com A, digite o novo valor e use **Revisar alterações** no início da lista.
+The editor identifies the career save format from the sections in the save slot and the records inside the Zstandard-compressed block. Use **L** and **R** to page through the fields. Press **A** to edit a field, enter the new value, then select **Review Changes** at the top of the list.
 
-- **Atleta** — dinheiro disponível, data de nascimento, nome abreviado, primeiro nome e sobrenome. Os dois últimos precisam manter seu comprimento original em bytes porque também aparecem em registros de comprimento variável. O editor sincroniza as cópias identificadas do nome completo.
-- **29 qualidades individuais** — cada campo altera uma única nota de 1 a 99. Nove nomes foram identificados por valores únicos. Os outros vinte aparecem como “provisório” porque os dois saves têm notas repetidas e a correspondência entre nome e posição foi inferida.
-- **Finta e perna ruim** — campos individuais de 1 a 5 estrelas. O editor localiza o atleta na tabela de jogadores e atualiza o checksum da tabela ao gravar.
-- **Temporada (contador experimental)** — inteiro de 0 a 15 encontrado no registro do atleta. O valor lido nas duas amostras foi 10. A relação com a aposentadoria aguarda confirmação no jogo.
+- **Player details** — available funds, date of birth, short name, first name, and last name. The first and last names must each retain their original byte length because they also appear in variable-length records. The editor updates all identified copies of the full name together.
+- **29 individual attributes** — each field controls one rating from 1 to 99. Nine attributes were identified by their unique ratings. The other 20 are marked as provisional (“provisório”) because several attributes shared the same ratings in both saves, so their positions had to be inferred.
+- **Skill moves and weak foot** — each has a separate rating from 1 to 5 stars. The editor locates the player in the players table and updates the table checksum when saving.
+- **Season (experimental counter)** — an integer from 0 to 15 found in the player record. Both sample saves contained the value 10. Its effect on retirement has yet to be verified in the game.
 
-Ao salvar mudanças na carreira, o editor recomprime o bloco, descomprime para verificar o resultado e preserva o tamanho reservado no slot. Os testes em memória exercitam as duas amostras com `npm test`. A aceitação pelo jogo ainda depende de teste no console.
+When saving career changes, the editor recompresses the block, decompresses it to verify the result, and preserves the space allocated to the slot. Run `npm test` to test both sample saves in memory. Whether the game accepts edited saves still needs to be verified on the console.
 
-O modo guiado copia os três arquivos do slot para `sdmc:/switch/nx-eafc-saveeditor/backups/<id-do-save>/<instante>/<pasta-do-slot>/` e verifica a cópia antes de gravar. Para restaurar, substitua a pasta correspondente em uma exportação do mesmo perfil pela cópia e restaure a exportação com seu gerenciador de saves. O modo avançado faz backup apenas do arquivo editado.
+Guided mode copies all three slot files to `sdmc:/switch/nx-eafc-saveeditor/backups/<save-id>/<timestamp>/<slot-folder>/` and verifies the backup before writing changes. To restore a backup, replace the corresponding slot folder in a save export from the same profile with the backed-up folder, then restore the export using your save manager. Advanced mode backs up only the file you edit.
 
-## Compilar
+## Building
 
-Com Node.js 22.20 ou posterior, execute `npm ci` e `npm run build`. O build verifica os tipos em modo estrito antes de empacotar. Para executar apenas a checagem de TypeScript, use `npm run typecheck`. O NRO autônomo é gerado na raiz do projeto. A pasta pessoal Andrezito não faz parte do pacote.
-
-
-
-
-
+With Node.js 22.20 or later, run `npm ci` followed by `npm run build`. The build runs TypeScript in strict mode before packaging. To check types separately, run `npm run typecheck`. The build writes the standalone NRO to the project root and excludes the personal Andrezito folder from the package.
