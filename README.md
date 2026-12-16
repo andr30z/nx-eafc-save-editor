@@ -24,5 +24,5 @@ Guided mode copies all three slot files to `sdmc:/switch/nx-eafc-saveeditor/back
 
 ## Building
 
-With Node.js 22.20 or later, run `npm ci` followed by `npm run build`. The build runs TypeScript in strict mode before packaging. To check types separately, run `npm run typecheck`. The build writes the standalone NRO to the project root and excludes the personal Andrezito folder from the package.
+With Node.js 22.20 or later, run `npm ci` followed by `npm run build`. The build runs TypeScript in strict mode before packaging. To check types separately, run `npm run typecheck`. The build writes the standalone NRO to the project root.
 
