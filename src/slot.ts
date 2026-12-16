@@ -1,7 +1,7 @@
 ﻿import type { SlotModel, Section } from './types.ts';
 const decoder = new TextDecoder('utf-8', { fatal: true });
 const encoder = new TextEncoder();
-function fail(): never { throw Error('Estrutura de save incompatível.'); };
+function fail(): never { throw Error('Unsupported save structure.'); };
 const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 function fixed(bytes: Uint8Array, offset: number, size: number) {
   const field = bytes.subarray(offset, offset + size);
@@ -26,9 +26,9 @@ export function inspect(index: Uint8Array, data: Uint8Array, slotName: string): 
   const label = fixed(data, 16, d.size - 16);
   if (!label) fail();
   const result: SlotModel = { sections, label, fields: [], kind: 'Save' };
-  if (/^Settings\d{14}$/.test(slotName)) result.kind = 'Configurações pessoais';
+  if (/^Settings\d{14}$/.test(slotName)) result.kind = 'Personal Settings';
   if (!/^CmPlr\d{14}$/.test(slotName)) return result;
-  result.kind = 'Carreira de atleta';
+  result.kind = 'Player Career';
   const stringAt = (pos: number, n: number) => decoder.decode(data.subarray(pos, pos + n));
   if (h.size !== 1044 || b.size < 1300 || stringAt(h.start + 20, 4) !== 'BNRY' ||
     stringAt(b.start + 16, 15) !== 'SaveType_Career') return result;
@@ -39,7 +39,7 @@ export function inspect(index: Uint8Array, data: Uint8Array, slotName: string): 
   if (short && club && club === fixed(data, b.start + 1158, 32) &&
     locations.every(pos => fixed(data, pos, 32) === short)) {
     result.club = club;
-    result.fields.push({ key: 'short', label: 'Nome abreviado do atleta', value: short, locations });
+    result.fields.push({ key: 'short', label: 'Short Name', value: short, locations });
   }
   return result;
 }
@@ -48,7 +48,7 @@ export function encodeChanges(index: Uint8Array, data: Uint8Array, slotName: str
   const model = inspect(index, data, slotName);
   const label = changes.label ?? model.label;
   const encoded = encoder.encode(label);
-  if (!label.trim() || label.includes('\0') || encoded.length > 120) throw Error('Use de 1 a 120 bytes para o título.');
+  if (!label.trim() || label.includes('\0') || encoded.length > 120) throw Error('Enter a title between 1 and 120 bytes.');
   const delta = encoded.length + 17 - model.sections.displayname.size;
   const output = new Uint8Array(data.length + delta);
   output.set(data.subarray(0, 16));
@@ -63,13 +63,32 @@ export function encodeChanges(index: Uint8Array, data: Uint8Array, slotName: str
   for (const field of model.fields) {
     if (!(field.key in changes)) continue;
     const value = changes[field.key], bytes = encoder.encode(value);
-    if (!value.trim() || value.includes('\0') || bytes.length > 31) throw Error('O nome abreviado comporta até 31 bytes.');
+    if (!value.trim() || value.includes('\0') || bytes.length > 31) throw Error('The short name must be between 1 and 31 bytes.');
     for (const offset of field.locations) {
       output.fill(0, offset + delta, offset + delta + 32);
       output.set(bytes, offset + delta);
     }
   }
+  if (model.fields.some(field => field.key in changes))
+    updatePayloadCrc(output, model.sections.body.start + delta);
   inspect(nextIndex, output, slotName);
   return { DATA: output, INDEX: nextIndex };
+}
+
+
+// Standard reflected CRC-32 over the serialized payload, including slot padding.
+// The embedded players table uses a different, non-reflected CRC.
+const payloadTable = Uint32Array.from({ length: 256 }, (_, index) => {
+  let crc = index;
+  for (let bit = 0; bit < 8; bit++)
+    crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  return crc;
+});
+
+export function updatePayloadCrc(data: Uint8Array, bodyStart: number) {
+  let crc = 0xffffffff;
+  for (let i = bodyStart + 64; i < data.length; i++)
+    crc = (crc >>> 8) ^ payloadTable[(crc ^ data[i]) & 255];
+  view(data).setUint32(bodyStart + 32, ~crc >>> 0, true);
 }
 

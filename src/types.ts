@@ -19,6 +19,7 @@ export interface SlotModel {
 type NumericField = Field & { width: number; min: number; max: number };
 export type CareerField =
   | (NumericField & { offsets: number[] })
+  | (NumericField & { starOffset: number })
   | (NumericField & { offset: number; shift: number })
   | (Field & { key: 'birth' })
   | (Field & { key: 'first' | 'last'; bodyPos: number[]; dataPos: number[] });

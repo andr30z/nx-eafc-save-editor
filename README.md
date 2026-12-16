@@ -6,15 +6,16 @@ The editor detects installed editions of EA SPORTS FC on Nintendo Switch by game
 
 Copy the NRO to `sdmc:/switch/nx-eafc-saveeditor/`, close the game, and launch the editor from the Homebrew Menu in application mode under Atmosphère.
 
-Choose a profile and open a save by title. On the **Edit Save** (**Editar save**) screen, select a field with **A**, enter a value using the Switch keyboard, and confirm. Select **Review Changes** (**Revisar alterações**) to compare the original and new values. Press **Y** to save or **B** to go back. The hex editor is available under **Advanced** (**Avançado**).
+Choose a profile and open a save by title. On the **Edit Save** screen, press **A** to edit a field. For attributes and Skill Moves, tap or hold left or right on the D-pad or either analog stick. Press **X** to reset the rating, **A** to confirm, or **B** to cancel. Text fields use the Switch keyboard. Select **Review Changes** to compare the original and new values. Press **Y** to save or **B** to go back. The hex editor is available under **Advanced**.
 
 ## Supported fields
 
 The editor identifies the career save format from the sections in the save slot and the records inside the Zstandard-compressed block. Use **L** and **R** to page through the fields. Press **A** to edit a field, enter the new value, then select **Review Changes** at the top of the list.
 
 - **Player details** — available funds, date of birth, short name, first name, and last name. The first and last names must each retain their original byte length because they also appear in variable-length records. The editor updates all identified copies of the full name together.
-- **29 individual attributes** — each field controls one rating from 1 to 99. Nine attributes were identified by their unique ratings. The other 20 are marked as provisional (“provisório”) because several attributes shared the same ratings in both saves, so their positions had to be inferred.
-- **Skill moves and weak foot** — each has a separate rating from 1 to 5 stars. The editor locates the player in the players table and updates the table checksum when saving.
+- **29 individual attributes** — each field controls one rating from 1 to 99. Nine attributes were identified by their unique ratings. The other 20 are marked as provisional because several attributes shared the same ratings in both saves, so their positions had to be inferred.
+- **Skill moves** — select 1 to 5 stars. Changing the Player Career value from 4 to 5 was verified in EA SPORTS FC 27 on Switch.
+- **Weak foot** — edits the players table only. The career screen still showed the previous rating during testing.
 - **Season (experimental counter)** — an integer from 0 to 15 found in the player record. Both sample saves contained the value 10. Its effect on retirement has yet to be verified in the game.
 
 When saving career changes, the editor recompresses the block, decompresses it to verify the result, and preserves the space allocated to the slot. Run `npm test` to test both sample saves in memory. Whether the game accepts edited saves still needs to be verified on the console.
@@ -24,3 +25,4 @@ Guided mode copies all three slot files to `sdmc:/switch/nx-eafc-saveeditor/back
 ## Building
 
 With Node.js 22.20 or later, run `npm ci` followed by `npm run build`. The build runs TypeScript in strict mode before packaging. To check types separately, run `npm run typecheck`. The build writes the standalone NRO to the project root and excludes the personal Andrezito folder from the package.
+

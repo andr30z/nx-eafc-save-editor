@@ -1,4 +1,5 @@
-﻿import type { Career, CareerField, EditableField, Slot } from './types.ts';
+﻿import { updatePayloadCrc } from './slot.ts';
+import type { Career, CareerField, EditableField, Slot } from './types.ts';
 type Codec = (bytes: Uint8Array, compress: boolean) => Uint8Array | Promise<Uint8Array>;
 import { starRecord, recordsCrc } from './stars.ts';
 const encoder = new TextEncoder();
@@ -16,17 +17,18 @@ function unique(b: Uint8Array, pattern: number[] | Uint8Array, start = 0, end = 
 }
 // Ordem do bloco da carreira. Notas repetidas no print têm associação provisória.
 const skills = [
-  'Aceleração', 'Pique', 'Agilidade', 'Equilíbrio', 'Impulsão', 'Fôlego',
-  'Força', 'Reação', 'Combatividade', 'Frieza', 'Interceptações',
-  'Posicionamento de ataque', 'Visão', 'Controle de bola', 'Cruzamento',
-  'Condução', 'Finalização', 'Cobrança de falta', 'Cabeceio', 'Lançamento',
-  'Chutes de longe', 'Noção defensiva', 'Força do chute', 'Passe curto',
-  'Dividida em pé', 'Carrinho', 'Voleio', 'Curva', 'Pênaltis'
+  'Acceleration', 'Sprint Speed', 'Agility', 'Balance', 'Jumping', 'Stamina',
+  'Strength', 'Reactions', 'Aggression', 'Composure', 'Interceptions',
+  'Attacking Position', 'Vision', 'Ball Control', 'Crossing',
+  'Dribbling', 'Finishing', 'Free Kick Accuracy', 'Heading Accuracy', 'Long Passing',
+  'Long Shots', 'Defensive Awareness', 'Shot Power', 'Short Passing',
+  'Standing Tackle', 'Sliding Tackle', 'Volleys', 'Curve', 'Penalties'
 ];
 const confirmedSkillIndices = new Set([4, 6, 7, 10, 11, 21, 22, 25, 27]);
 
 export async function transformZstd(bytes: Uint8Array, compress: boolean) {
-  const transform = compress ? new CompressionStream('zstd') : new DecompressionStream('zstd');
+  if (compress) return (await import('./compress.ts')).packCareer(bytes);
+  const transform = new DecompressionStream('zstd');
   const stream = new Blob([bytes]).stream().pipeThrough(transform);
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
@@ -53,7 +55,7 @@ export async function careerFields(slot: Slot, codec: Codec = transformZstd): Pr
   const tail = start + packed;
   if (!matches(data, tail, [0, 1, 0, 241, 13, 57, 16, 2]) || data.subarray(tail + 8).some(Boolean)) return null;
   const body = await codec(data.subarray(start, tail), false);
-  if (body.length !== rawSize) throw Error('Tamanho inválido no corpo da carreira.');
+  if (body.length !== rawSize) throw Error('Invalid career data size.');
   const fields: CareerField[] = [];
   function number(key: string, label: string, offsets: number[], width: number, max: number, min = 0) {
     const read = (p: number) => width === 4 ? dv(body).getUint32(p, true) : body[p];
@@ -65,24 +67,32 @@ export async function careerFields(slot: Slot, codec: Codec = transformZstd): Pr
   if (!full || textAt(body, 87, 64) !== full) return null;
   const year = dv(body).getUint16(855, true), month = body[857], day = body[858];
   const date = [String(day).padStart(2, '0'), String(month).padStart(2, '0'), year].join('/');
-  if (validDate(date)) fields.push({ key: 'birth', label: 'Nascimento (DD/MM/AAAA)', value: date });
+  if (validDate(date)) fields.push({ key: 'birth', label: 'Date of Birth (DD/MM/YYYY)', value: date });
   const money = unique(body, [255, 1, 3, 0, 3, 0, 1, 224, 147, 4, 0]);
   if (money >= 0 && matches(body, money + 15, [0, 1, 2, 0, 0, 0, 0, 1, 0, 167, 122]))
-    number('money', 'Dinheiro disponível', [money + 11], 4, 2147483647);
+    number('money', 'Available Funds', [money + 11], 4, 2147483647);
   if (matches(body, 1086, [40, 40, 40, 40, 40]) && matches(body, 1120, [40, 40, 40, 40, 40]) &&
     body.subarray(1091, 1120).every(v => v >= 1 && v <= 99)) {
     skills.forEach((name, i) => {
-      const label = confirmedSkillIndices.has(i) ? name : name + ' (provisório)';
+      const label = confirmedSkillIndices.has(i) ? name : name + ' (provisional)';
       number('skill' + i, label, [1091 + i], 1, 99, 1);
     });
   }
+
+  // Player Career stores skill moves as stars minus one outside the CZUM table.
+  const playerId = dv(body).getUint32(877, true);
+  if (body.length >= 1829 && playerId > 0 && playerId < 0x7ffff &&
+      dv(body).getUint32(1821, true) === playerId && dv(body).getUint32(1825, true) === playerId &&
+      body[1789] <= 4) {
+    fields.push({ key: 'tricks', label: 'Skill Moves (stars)', value: String(body[1789] + 1),
+      width: 1, min: 1, max: 5, starOffset: 1789 });
+  }
   const stars = starRecord(body);
   if (stars) {
-    for (const [key, label, bit] of [['tricks', 'Finta', 813], ['weakFoot', 'Perna ruim', 1011]] as const) {
-      const offset = stars.record + (bit >> 3), shift = bit % 8;
-      const value = 1 + ((body[offset] >> shift) & 7);
-      if (value <= 5) fields.push({ key, label: label + ' (estrelas)', value: String(value), width: 1, min: 1, max: 5, offset, shift });
-    }
+    const offset = stars.record + (1011 >> 3), shift = 1011 % 8;
+    const value = 1 + ((body[offset] >> shift) & 7);
+    if (value <= 5) fields.push({ key: 'weakFoot', label: 'Weak Foot (player table only)',
+      value: String(value), width: 1, min: 1, max: 5, offset, shift });
   }
   const first = textAt(data, base + 1223, 32), last = textAt(data, base + 1255, 32);
   const a = serialized(first), b = serialized(last);
@@ -90,11 +100,11 @@ export async function careerFields(slot: Slot, codec: Codec = transformZstd): Pr
   const moduleStart = unique(body, encoder.encode('mrsu')), end = unique(body, encoder.encode('mhca'));
   const player = unique(body, pair, moduleStart, end);
   if (moduleStart >= 0 && player >= moduleStart + 15 && end > player) {
-    number('season', 'Temporada (contador experimental)', [player - 15], 4, 15);
+    number('season', 'Season (experimental counter)', [player - 15], 4, 15);
     const extra = unique(body, Uint8Array.from([...pair, ...serialized(full)]), end);
     if (extra >= 0 && full === first + ' ' + last && textAt(data, model.sections.header.start + 112, 24) === first) {
-      fields.push({ key: 'first', label: 'Primeiro nome', value: first, bodyPos: [player + 5, extra + 5], dataPos: [model.sections.header.start + 112, base + 1223] },
-        { key: 'last', label: 'Sobrenome', value: last, bodyPos: [player + a.length + 5, extra + a.length + 5], dataPos: [base + 1255] });
+      fields.push({ key: 'first', label: 'First Name', value: first, bodyPos: [player + 5, extra + 5], dataPos: [model.sections.header.start + 112, base + 1223] },
+        { key: 'last', label: 'Last Name', value: last, bodyPos: [player + a.length + 5, extra + a.length + 5], dataPos: [base + 1255] });
       return { body, start, packed, stars, fields, fullPos: [87, extra + pair.length + 5], fullData: base + 1597 };
     }
   }
@@ -107,10 +117,10 @@ function validDate(value: string) {
 }
 export function validate(field: EditableField, value: string) {
   if ("width" in field && (!/^\d+$/.test(value) || Number(value) < field.min || Number(value) > field.max))
-    throw Error('Digite um inteiro de ' + field.min + ' a ' + field.max + '.');
-  if (field.key === 'birth' && !validDate(value)) throw Error('Use uma data válida em DD/MM/AAAA (1900 a 2099).');
+    throw Error('Enter a whole number from ' + field.min +  ' to ' + field.max + '.');
+  if (field.key === 'birth' && !validDate(value)) throw Error('Enter a valid date in DD/MM/YYYY format (1900 to 2099).');
   if ("bodyPos" in field && encoder.encode(value).length !== encoder.encode(field.value).length)
-    throw Error('Este nome precisa manter ' + encoder.encode(field.value).length + ' bytes no save.');
+    throw Error('This name must be exactly ' + encoder.encode(field.value).length + ' bytes long.');
 }
 export async function writeCareer(output: { DATA: Uint8Array; INDEX: Uint8Array }, slot: Slot, changes: Record<string,string>, codec: Codec = transformZstd) {
   const c = slot.career;
@@ -121,7 +131,9 @@ export async function writeCareer(output: { DATA: Uint8Array; INDEX: Uint8Array 
     if (!(field.key in changes)) continue;
     const v = changes[field.key];
     validate(field, v);
-    if ("shift" in field) {
+    if ("starOffset" in field) {
+      body[field.starOffset] = Number(v) - 1;
+    } else if ("shift" in field) {
       body[field.offset] = (body[field.offset] & ~(7 << field.shift)) | ((Number(v) - 1) << field.shift);
     } else if ("offsets" in field) {
       for (const p of field.offsets) {
@@ -145,21 +157,26 @@ export async function writeCareer(output: { DATA: Uint8Array; INDEX: Uint8Array 
     c.fullPos!.forEach(p => body.set(bytes, p));
     data.set(bytes, c.fullData! + delta);
   }
-  if ('tricks' in changes || 'weakFoot' in changes) {
+  if ('weakFoot' in changes) {
     const { start, checksum } = c.stars!;
     dv(body).setUint32(checksum, recordsCrc(body, start, checksum), true);
   }
   const packed = await codec(body, true), start = c.start + delta;
-  if (start + packed.length + 8 > data.length) throw Error('O corpo comprimido excede o espaço do slot.');
+  if (start + packed.length + 8 > data.length) throw Error('Compressed data exceeds the save slot capacity.');
+  if (!matches(packed, 0, [40, 181, 47, 253, 128, 72]) || dv(packed).getUint32(6, true) !== body.length)
+    throw Error('Unexpected Zstandard header. Save cancelled.');
   const check = await codec(packed, false);
-  if (check.length !== body.length || !check.every((v, i) => v === body[i])) throw Error('Falha ao verificar a compressão.');
+  if (check.length !== body.length || !check.every((v, i) => v === body[i])) throw Error('Compression verification failed.');
   const tail = data.slice(start + c.packed, start + c.packed + 8);
   data.fill(0, start, start + Math.max(c.packed, packed.length) + 8);
   data.set(packed, start);
   data.set(tail, start + packed.length);
   dv(data).setBigUint64(start - 8, BigInt(packed.length), true);
+  updatePayloadCrc(data, slot.model.sections.body.start + delta);
   return output;
 }
+
+
 
 
 

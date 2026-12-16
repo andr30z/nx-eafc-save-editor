@@ -1,12 +1,19 @@
 ﻿import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {zstdCompressSync,zstdDecompressSync} from 'node:zlib';
+import {crc32,zstdDecompressSync} from 'node:zlib';
 import {inspect,encodeChanges} from '../src/slot.ts';
 import {careerFields,writeCareer,validate} from '../src/career.ts';
 
-const codec=(input,compress)=>new Uint8Array((compress?zstdCompressSync:zstdDecompressSync)(input));
-for (const version of ['antigo','novo']) {
-  const dir='Andrezito_'+version+'/95086eaf/';
+import {build} from 'esbuild';
+import {existsSync} from 'node:fs';
+const bundle=await build({entryPoints:['src/compress.ts'],bundle:true,loader:{'.wasm':'binary'},format:'esm',write:false});
+const {packCareer}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
+const codec=(input,compress)=>compress?packCareer(input):new Uint8Array(zstdDecompressSync(input));
+let tested=0;
+for (const version of ['antigo','novo','backup','edited']) {
+  const dir=({backup:'43/1797292530608/95086eaf/',edited:'Andrezito/95086eaf/'})[version] ?? 'Andrezito_'+version+'/95086eaf/';
+  if (!existsSync(dir)) continue;
+  tested++;
   const index=new Uint8Array(readFileSync(dir+'INDEX'));
   const data=new Uint8Array(readFileSync(dir+'DATA'));
   const name=readFileSync(dir+'name','utf8');
@@ -18,16 +25,32 @@ for (const version of ['antigo','novo']) {
   async function save(slot,changes) {
     const output=encodeChanges(slot.index,slot.data,name,changes);
     await writeCareer(output,slot,changes,codec);
-    return load(output.INDEX,output.DATA);
+    const result=await load(output.INDEX,output.DATA);
+    const base=result.model.sections.body.start;
+    assert.equal(new DataView(output.DATA.buffer).getUint32(base+32,true),
+      crc32(output.DATA.subarray(base+64)));
+    return result;
   }
   const slot=await load(index,data);
+  await save(slot,{short:'A. Test'});
+  await save(slot,{tricks:'5',weakFoot:'5'});
   const values=s=>Object.fromEntries(s.career.fields.map(f=>[f.key,f.value]));
   const original=values(slot);
-  assert.equal(original.money,version==='novo'?'65143635':'72813635');
+  if (version==='antigo'||version==='novo') assert.equal(original.money,version==='novo'?'65143635':'72813635');
   assert.equal(original.season,'10');
   assert.equal(original.tricks,'4');
-  assert.equal(original.weakFoot,'3');
-  for (const [key,other,newValue] of [['tricks','weakFoot','5'],['weakFoot','tricks','1']]) {
+  assert.equal(original.weakFoot,version==='edited'?'5':'3');
+  const five=await save(slot,{tricks:'5'});
+  const dribble=slot.career.body.slice();
+  dribble[1789]=4;
+  assert.deepEqual(five.career.body,dribble);
+  assert.equal(values(five).tricks,'5');
+  assert.equal(values(five).weakFoot,original.weakFoot);
+  if (version==='backup' && existsSync('Teste-estrelas-1789/95086eaf/DATA')) {
+    assert.deepEqual(five.data,new Uint8Array(readFileSync('Teste-estrelas-1789/95086eaf/DATA')));
+  }
+  {
+    const key='weakFoot',other='tricks',newValue='1';
     const edited=await save(slot,{[key]:newValue});
     assert.equal(values(edited)[key],newValue);
     assert.equal(values(edited)[other],original[other]);
@@ -45,7 +68,8 @@ for (const version of ['antigo','novo']) {
   const expected=slot.career.body.slice();
   expected[1094]=76;
   assert.deepEqual(one.career.body,expected);
-  const changes={tricks:'1',weakFoot:'5',birth:'29/02/2008',first:'Paulo',last:'Lima',money:'12345678',season:'9'};
+  const changes={tricks:'1',weakFoot:'5',birth:'29/02/2008',first:'Paulo',last:'Lima',season:'9'};
+  if ('money' in original) changes.money='12345678';
   for (const [i,f] of skills.entries()) changes[f.key]=String(35+i);
   const changed=await save(slot,{...changes,label:'Teste de carreira',short:'P. Lima'});
   assert.deepEqual(values(changed),changes);
@@ -54,11 +78,12 @@ for (const version of ['antigo','novo']) {
   const restored=await save(changed,{...original,label:slot.model.label,short:slot.model.fields[0].value});
   assert.deepEqual(restored.career.body,slot.career.body);
   assert.deepEqual(restored.index,index);
-  assert.deepEqual(restored.data.subarray(0,slot.career.start-8),data.subarray(0,slot.career.start-8));
+  const crcOffset=slot.model.sections.body.start+32;
+  assert.deepEqual(restored.data.subarray(0,crcOffset),data.subarray(0,crcOffset));
+  assert.deepEqual(restored.data.subarray(crcOffset+4,slot.career.start-8),data.subarray(crcOffset+4,slot.career.start-8));
   assert.throws(()=>validate({key:'birth'},'31/02/2010'));
   assert.throws(()=>validate(slot.career.fields.find(f=>f.key==='money'),'-1'));
-  console.log(version+' — 29 qualidades, saldo, nomes, nascimento e contador verificados.');
+  console.log(version+' — 29 qualidades, nomes, nascimento e contador verificados.');
 }
-
-
+assert.ok(tested > 0, 'No career samples found');
 

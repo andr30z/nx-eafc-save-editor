@@ -1,1 +1,28 @@
-{"name":"nx-eafc-saveeditor","version":"0.1.0","private":true,"author":"Homebrew","type":"module","scripts":{"build":"npm run typecheck && esbuild src/app.tsx --bundle --minify --platform=browser --target=es2020 --outfile=romfs/main.js && nxjs-nro --fat","typecheck":"tsc --noEmit","test":"node --experimental-strip-types test/career.mjs"},"dependencies":{"react":"18.3.1","react-tela":"1.0.1"},"devDependencies":{"@nx.js/nro":"1.0.0-beta.8","@nx.js/runtime":"1.0.0-beta.8","@types/react":"^18.3.32","esbuild":"0.25.12","typescript":"^5.8.3"}}
+{
+    "name": "nx-eafc-save-editor",
+    "nacp": {
+        "title": "NX EAFC Save Editor"
+    },
+    "version": "2.0.0",
+    "private": true,
+    "author": "Homebrew",
+    "type": "module",
+    "scripts": {
+        "build": "npm run typecheck && esbuild src/app.tsx --loader:.wasm=binary --bundle --minify --platform=browser --target=es2020 --outfile=romfs/main.js && nxjs-nro --fat",
+        "typecheck": "tsc --noEmit",
+        "test": "node --experimental-strip-types test/career.mjs"
+    },
+    "dependencies": {
+        "@bokuweb/zstd-wasm": "^0.0.27",
+        "react": "18.3.1",
+        "react-tela": "1.0.1"
+    },
+    "devDependencies": {
+        "@nx.js/nro": "1.0.0-beta.8",
+        "@nx.js/runtime": "1.0.0-beta.8",
+        "@types/react": "^18.3.32",
+        "esbuild": "0.25.12",
+        "typescript": "^5.8.3"
+    }
+}
+
