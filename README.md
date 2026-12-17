@@ -4,7 +4,16 @@ The editor detects installed editions of EA SPORTS FC on Nintendo Switch by game
 
 **Only EA SPORTS FC 27 has been tested.** We used real saves exported from a Switch to test reading, editing, and reverting changes in memory. Compatibility with other editions, including future releases, depends on those games using the same save format and field layout as FC 27. On-console testing is still pending.
 
-Copy the NRO to `sdmc:/switch/nx-eafc-saveeditor/`, close the game, and launch the editor from the Homebrew Menu in application mode under Atmosphère.
+## Download and install
+
+You'll need a Nintendo Switch running Atmosphère with access to the Homebrew Menu.
+
+1. Open the [GitHub Releases page](https://github.com/andr30z/nx-eafc-save-editor/releases) and select the version you want. Under **Assets**, download the file ending in `.nro`. The **Source code** archives are for building the editor yourself.
+2. On your Switch's microSD card, open the `switch` folder and create a folder named `nx-eafc-saveeditor` if needed. Copy the downloaded `.nro` into it. To update an existing installation, replace the old editor `.nro` and keep the `backups` folder.
+3. Close EA SPORTS FC. With Atmosphère's default settings, hold **R** while launching a game from the HOME Menu. Keep holding **R** through profile selection until the Homebrew Menu opens in application mode.
+4. In the Homebrew Menu, open the `nx-eafc-saveeditor` folder if needed, select **NX EAFC Save Editor**, and press **A** to launch it.
+
+## Using the editor
 
 Choose a profile and open a save by title. On the **Edit Save** screen, press **A** to edit a field. For attributes and Skill Moves, tap or hold left or right on the D-pad or either analog stick. Press **X** to reset the rating, **A** to confirm, or **B** to cancel. Text fields use the Switch keyboard. Select **Review Changes** to compare the original and new values. Press **Y** to save or **B** to go back. The hex editor is available under **Advanced**.
 
