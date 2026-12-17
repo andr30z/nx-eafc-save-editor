@@ -58,13 +58,20 @@ export async function careerFields(slot: Slot, codec: Codec = transformZstd): Pr
   if (body.length !== rawSize) throw Error('Invalid career data size.');
   const fields: CareerField[] = [];
   function number(key: string, label: string, offsets: number[], width: number, max: number, min = 0) {
-    const read = (p: number) => width === 4 ? dv(body).getUint32(p, true) : body[p];
+    const read = (p: number) => width === 4 ? dv(body).getUint32(p, true) : width === 2 ? dv(body).getUint16(p, true) : body[p];
     const values = offsets.map(read);
     if (values.some(v => v < min || v > max)) return;
     fields.push({ key, label, value: values.every(v => v === values[0]) ? String(values[0]) : values.join('/'), offsets, width, min, max });
   }
   const full = textAt(data, base + 1597, 64);
   if (!full || textAt(body, 87, 64) !== full) return null;
+  const tag = unique(body, serialized('mpap'));
+  const mpap = tag + 5;
+  if (tag >= 0 && mpap + 132 < body.length &&
+      [115, 185, 245, 300, 115, 185, 245, 300].every((v, i) => dv(body).getUint32(mpap + 95 + 4 * i, true) === v)) {
+    number('selectionProgress', 'Squad Selection Progress', [mpap + 127], 2, 300);
+    number('selectionStatus', 'Squad Selection Status', [mpap + 132], 1, 255);
+  }
   const year = dv(body).getUint16(855, true), month = body[857], day = body[858];
   const date = [String(day).padStart(2, '0'), String(month).padStart(2, '0'), year].join('/');
   if (validDate(date)) fields.push({ key: 'birth', label: 'Date of Birth (DD/MM/YYYY)', value: date });
@@ -116,6 +123,8 @@ function validDate(value: string) {
   return y >= 1900 && y <= 2099 && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 export function validate(field: EditableField, value: string) {
+  if (field.key === 'selectionStatus' && value !== field.value && value !== '0' && value !== '3')
+    throw Error('Choose a confirmed squad selection status.');
   if ("width" in field && (!/^\d+$/.test(value) || Number(value) < field.min || Number(value) > field.max))
     throw Error('Enter a whole number from ' + field.min +  ' to ' + field.max + '.');
   if (field.key === 'birth' && !validDate(value)) throw Error('Enter a valid date in DD/MM/YYYY format (1900 to 2099).');
@@ -138,6 +147,7 @@ export async function writeCareer(output: { DATA: Uint8Array; INDEX: Uint8Array 
     } else if ("offsets" in field) {
       for (const p of field.offsets) {
         if (field.width === 4) dv(body).setUint32(p, Number(v), true);
+        else if (field.width === 2) dv(body).setUint16(p, Number(v), true);
         else body[p] = Number(v);
       }
     } else if (field.key === 'birth') {

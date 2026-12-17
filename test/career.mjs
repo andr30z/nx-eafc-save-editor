@@ -10,7 +10,7 @@ const bundle=await build({entryPoints:['src/compress.ts'],bundle:true,loader:{'.
 const {packCareer}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const codec=(input,compress)=>compress?packCareer(input):new Uint8Array(zstdDecompressSync(input));
 let tested=0;
-for (const version of ['antigo','novo','backup','edited']) {
+for (const version of ['antigo','novo','backup','edited','new','reserva']) {
   const dir=({backup:'43/1797292530608/95086eaf/',edited:'Andrezito/95086eaf/'})[version] ?? 'Andrezito_'+version+'/95086eaf/';
   if (!existsSync(dir)) continue;
   tested++;
@@ -32,6 +32,23 @@ for (const version of ['antigo','novo','backup','edited']) {
     return result;
   }
   const slot=await load(index,data);
+  if (version === 'new' || version === 'reserva') {
+    const progress=slot.career.fields.find(f=>f.key==='selectionProgress');
+    const status=slot.career.fields.find(f=>f.key==='selectionStatus');
+    assert.equal(progress.value,version==='new'?'300':'55');
+    assert.equal(status.value,version==='new'?'3':'0');
+    const expected=slot.career.body.slice();
+    const value=version==='new'?0:300;
+    new DataView(expected.buffer).setUint16(progress.offsets[0],value,true);
+    const first=await save(slot,{selectionProgress:String(value)});
+    assert.deepEqual(first.career.body,expected);
+    expected[status.offsets[0]]=version==='new'?0:3;
+    const second=await save(first,{selectionStatus:String(expected[status.offsets[0]])});
+    assert.deepEqual(second.career.body,expected);
+    assert.throws(()=>validate(status,'1'));
+    console.log(version+' — selection progress and status verified.');
+    continue;
+  }
   await save(slot,{short:'A. Test'});
   await save(slot,{tricks:'5',weakFoot:'5'});
   const values=s=>Object.fromEntries(s.career.fields.map(f=>[f.key,f.value]));
@@ -72,7 +89,7 @@ for (const version of ['antigo','novo','backup','edited']) {
   if ('money' in original) changes.money='12345678';
   for (const [i,f] of skills.entries()) changes[f.key]=String(35+i);
   const changed=await save(slot,{...changes,label:'Teste de carreira',short:'P. Lima'});
-  assert.deepEqual(values(changed),changes);
+  assert.deepEqual(values(changed),{...original,...changes});
   assert.equal(changed.model.label,'Teste de carreira');
   assert.equal(changed.model.fields[0].value,'P. Lima');
   const restored=await save(changed,{...original,label:slot.model.label,short:slot.model.fields[0].value});
