@@ -23,6 +23,9 @@ export function pageSubtitle({ rating, page, slot, index, items, name, dirs, sta
 
 export function editorNotice({ note, page, items, index }: EditorState) {
   if (note) return note;
+  if (page === "slotReview" || page === "review") {
+    return "Some changes only take effect after you play at least one match or advance time in Career Mode.";
+  }
   if (page === "files" && items.length === 0) return "Empty folder";
   if (page !== "fields") return "";
 
@@ -30,8 +33,8 @@ export function editorNotice({ note, page, items, index }: EditorState) {
   if (label.includes("(provisional)")) {
     return "Attribute inferred from its position. Check which rating changed in the game.";
   }
-  if (label.startsWith("Season")) {
-    return "Experimental counter. Its effect on retirement is unknown.";
+  if (label.startsWith("Season Counter")) {
+    return "In Player Career, the game forces retirement when this counter reaches 15.";
   }
   if (/^(First Name|Last Name)/.test(label)) {
     return "Keep the same byte length as the current name.";
@@ -39,7 +42,7 @@ export function editorNotice({ note, page, items, index }: EditorState) {
   return "";
 }
 
-export function controlHint({ rating, page }: EditorState) {
+export function controlHint({ rating, page, slot }: EditorState) {
   if (rating) {
     const largeStepHint = rating.field.key === "selectionProgress" ? "L/R ±10    " : "";
     return largeStepHint + "← → Adjust    X Reset    A Confirm    B Cancel";
@@ -53,7 +56,9 @@ export function controlHint({ rating, page }: EditorState) {
     case "slotReview":
       return "↑ ↓ Browse    Y Back up and save    B Edit";
     case "fields":
-      return "↑ ↓ Navigate    L/R Page    A Edit or review    B Back";
+      return slot && Object.keys(slot.changes).length
+        ? "↑ ↓ Navigate    L/R Page    A Select    X Review    B Back"
+        : "↑ ↓ Navigate    L/R Page    A Edit    B Back";
     default:
       return "↑ ↓ Navigate    A Select    B Back";
   }

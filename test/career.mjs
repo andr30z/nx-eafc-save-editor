@@ -6,6 +6,14 @@ import {careerFields,writeCareer,validate} from '../src/career.ts';
 
 import {build} from 'esbuild';
 import {existsSync} from 'node:fs';
+import {editorNotice} from '../src/editorMessages.ts';
+
+for (const value of [0, 10, 15]) {
+  const items = [{label: 'Review Changes'}, {label: 'Season Counter   ·   ' + value}];
+  assert.match(editorNotice({page: 'fields', items, index: 1}), /forces retirement.*15/);
+  assert.equal(editorNotice({page: 'fields', items, index: 0}), '');
+}
+
 const bundle=await build({entryPoints:['src/compress.ts'],bundle:true,loader:{'.wasm':'binary'},format:'esm',write:false});
 const {packCareer}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const codec=(input,compress)=>compress?packCareer(input):new Uint8Array(zstdDecompressSync(input));

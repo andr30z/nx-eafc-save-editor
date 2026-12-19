@@ -164,7 +164,7 @@ export async function careerFields(slot: Slot, codec: Codec = transformZstd): Pr
   const moduleStart = unique(body, encoder.encode('mrsu')), end = unique(body, encoder.encode('mhca'));
   const player = unique(body, pair, moduleStart, end);
   if (first && last && moduleStart >= 0 && player >= moduleStart + 15 && end > player) {
-    number('season', 'Season (experimental counter)', [player - 15], 4, 15);
+    number('season', 'Season Counter', [player - 15], 4, 15);
     const extra = unique(body, Uint8Array.from([...pair, ...serialized(display)]), end);
     if (first && last && extra >= 0 && full === first + ' ' + last && textAt(data, model.sections.header.start + 112, 24) === first) {
       fields.push({ key: 'first', label: 'First Name', value: first, bodyPos: [player + 5, extra + 5], dataPos: [model.sections.header.start + 112, base + 1223] },

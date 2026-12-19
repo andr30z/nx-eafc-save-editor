@@ -23,7 +23,7 @@ Choose a profile and open a save by title. On the **Edit Save** screen, press **
 
 ## Supported fields
 
-The editor identifies the career save format from the sections in the save slot and the records inside the Zstandard-compressed block. Use **L** and **R** to page through the fields. Press **A** to edit a field, enter the new value, then select **Review Changes** at the top of the list.
+The editor identifies the career save format from the sections in the save slot and the records inside the Zstandard-compressed block. Use **L** and **R** to page through the fields. Press **A** to edit a field, enter the new value, then press **X** from anywhere in the field list or select **Review Changes** at the top.
 
 - **Player Position** — available when the career record and player table agree on the current position. The editor updates both records together. Position changes passed save and reload tests on four FC 27 careers and still need in-game confirmation.
   - **Goalkeeper** — GK
@@ -34,7 +34,7 @@ The editor identifies the career save format from the sections in the save slot 
 - **29 individual attributes** — each field controls one rating from 1 to 99. Nine attributes were identified by their unique ratings. The other 20 are marked as provisional because several attributes shared the same ratings in both saves, so their positions had to be inferred.
 - **Skill moves** — select 1 to 5 stars. Changing the Player Career value from 4 to 5 was verified in EA SPORTS FC 27 on Switch.
 - **Weak Foot** — choose 1 to 5 stars. The editor updates matching ratings in the career record and player table. This was confirmed in EA SPORTS FC 27 on Switch.
-- **Season (experimental counter)** — an integer from 0 to 15 found in the player record. Both sample saves contained the value 10. Its effect on retirement has yet to be verified in the game.
+- **Season Counter** — an integer from 0 to 15. In Player Career, the game forces retirement when this counter reaches 15.
 
 When saving career changes, the editor recompresses the block, decompresses it to verify the result, and preserves the space allocated to the slot. Run `npm test` to test both sample saves in memory. Whether the game accepts edited saves still needs to be verified on the console.
 

@@ -433,6 +433,8 @@ export function handleInput(key: string) {
     }
     return;
   }
+  if (state.page === "fields" && key === "X" && Object.keys(state.slot!.changes).length)
+    return reviewSlot();
   if (state.page === "fields" && (key === "L" || key === "R"))
     state.index = Math.min(
       state.items.length - 1,
