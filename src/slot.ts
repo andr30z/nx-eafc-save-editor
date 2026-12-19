@@ -36,9 +36,8 @@ export function inspect(index: Uint8Array, data: Uint8Array, slotName: string): 
   const locations = [h.start + 80, h.start + 168, b.start + 1190];
   const club = fixed(data, h.start + 136, 32);
   const short = fixed(data, locations[0], 32);
-  if (short && club && club === fixed(data, b.start + 1158, 32) &&
-    locations.every(pos => fixed(data, pos, 32) === short)) {
-    result.club = club;
+  if (club && club === fixed(data, b.start + 1158, 32)) result.club = club;
+  if (short && locations.every(pos => fixed(data, pos, 32) === short)) {
     result.fields.push({ key: 'short', label: 'Short Name', value: short, locations });
   }
   return result;

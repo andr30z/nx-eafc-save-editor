@@ -1,5 +1,9 @@
 ﻿# EA SPORTS FC Save Editor
 
+> **New in v0.0.3 — Player Position**
+>
+> Choose from **16 positions** in your existing Player Career, from goalkeeper (GK) to striker (ST). Open **Edit Save → Player Position**, select a position with **A**, then open **Review Changes** and press **Y** to save.
+
 The editor detects installed editions of EA SPORTS FC on Nintendo Switch by game title, without relying on a fixed list of release years. If the selected profile has saves for more than one edition, choose the game you want from the list.
 
 **Only EA SPORTS FC 27 has been tested.** We used real saves exported from a Switch to test reading, editing, and reverting changes in memory. Compatibility with other editions, including future releases, depends on those games using the same save format and field layout as FC 27. On-console testing is still pending.
@@ -21,10 +25,15 @@ Choose a profile and open a save by title. On the **Edit Save** screen, press **
 
 The editor identifies the career save format from the sections in the save slot and the records inside the Zstandard-compressed block. Use **L** and **R** to page through the fields. Press **A** to edit a field, enter the new value, then select **Review Changes** at the top of the list.
 
+- **Player Position** — available when the career record and player table agree on the current position. The editor updates both records together. Position changes passed save and reload tests on four FC 27 careers and still need in-game confirmation.
+  - **Goalkeeper** — GK
+  - **Defenders** — RWB, RB, CB, LB, LWB
+  - **Midfielders** — CDM, LDM, RM, CM, LM, CAM
+  - **Forwards** — CF, RW, ST, LW
 - **Player details** — available funds, date of birth, short name, first name, and last name. The first and last names must each retain their original byte length because they also appear in variable-length records. The editor updates all identified copies of the full name together.
 - **29 individual attributes** — each field controls one rating from 1 to 99. Nine attributes were identified by their unique ratings. The other 20 are marked as provisional because several attributes shared the same ratings in both saves, so their positions had to be inferred.
 - **Skill moves** — select 1 to 5 stars. Changing the Player Career value from 4 to 5 was verified in EA SPORTS FC 27 on Switch.
-- **Weak foot** — edits the players table only. The career screen still showed the previous rating during testing.
+- **Weak Foot** — choose 1 to 5 stars. The editor updates matching ratings in the career record and player table. This was confirmed in EA SPORTS FC 27 on Switch.
 - **Season (experimental counter)** — an integer from 0 to 15 found in the player record. Both sample saves contained the value 10. Its effect on retirement has yet to be verified in the game.
 
 When saving career changes, the editor recompresses the block, decompresses it to verify the result, and preserves the space allocated to the slot. Run `npm test` to test both sample saves in memory. Whether the game accepts edited saves still needs to be verified on the console.

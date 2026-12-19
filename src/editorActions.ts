@@ -1,7 +1,7 @@
-import { profileSaves } from "./titles.ts";
+import { profileSaves, slotDirectory } from "./titles.ts";
 import type { Slot, EditableField } from './types.ts';
 import { state, hex, addressSteps, type MenuItem, type Page } from "./editorState.ts";
-import { careerFields, validate, writeCareer } from "./career.ts";
+import { positions, careerFields, validate, writeCareer } from "./career.ts";
 import { inspect, encodeChanges } from "./slot.ts";
 
 function read(path: URL, limit: number) {
@@ -29,9 +29,9 @@ function library() {
   state.slot = null;
   const items = [];
   for (const entry of Switch.readDirSync(root) ?? []) {
-    const dir = new URL(encodeURIComponent(entry) + "/", root);
-    if (!/^[0-9a-f]{8}$/i.test(entry)) continue;
     try {
+      const dir = slotDirectory(root, entry);
+      if (!dir) continue;
       const slot = loadSlot(dir);
       items.push({
         label: slot.model.label,
@@ -73,6 +73,7 @@ function fieldList(slot: Slot): EditableField[] {
   ];
 }
 function displayValue(field: EditableField, value: string) {
+  if (field.key === "position") return positions.get(value) ?? value;
   if (field.key !== "selectionStatus") return value;
   if (value === "0") return "Reserve";
   if (value === "3") return "Starting XI";
@@ -83,10 +84,10 @@ function fields(selectedKey?: string) {
   const items = fieldList(slot).map((field) => ({
     label: field.label + "   ·   " + displayValue(field, slot.changes[field.key] ?? field.value),
     run: () => {
-      if (field.key === "selectionStatus") {
-        const options = ["0", "3"];
+      if (field.key === "selectionStatus" || field.key === "position") {
+        const options = field.key === "position" ? [...positions.keys()] : ["0", "3"];
         if (!options.includes(field.value)) options.unshift(field.value);
-        menu("selectionStatus", options.map(value => ({
+        menu(field.key, options.map(value => ({
           label: displayValue(field, value),
           run() {
             if (value === field.value) delete slot.changes[field.key];
@@ -445,6 +446,7 @@ export function handleInput(key: string) {
     return busy("Verifying and saving…", persistSlot);
   if (key === "Y" && state.page === "review") apply();
   if (key === "B") {
+    if (state.page === "position") return fields("position");
     if (state.page === "selectionStatus") return fields("selectionStatus");
     if (state.page === "slotReview" || state.page === "discardSlot") return fields();
     if (state.page === "fields") {

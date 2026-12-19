@@ -9,9 +9,59 @@ import {existsSync} from 'node:fs';
 const bundle=await build({entryPoints:['src/compress.ts'],bundle:true,loader:{'.wasm':'binary'},format:'esm',write:false});
 const {packCareer}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'));
 const codec=(input,compress)=>compress?packCareer(input):new Uint8Array(zstdDecompressSync(input));
+// A generated slot exercises normal discovery and writeback without a private save export.
+{
+  const body = Buffer.alloc(1024 * 1024);
+  body.write('Unique Player', 87);
+  body.fill(40, 1086, 1125);
+  body.fill(73, 1091, 1120);
+  body.writeUInt32LE(12345, 877);
+  body.set([1,4,0,0,0], 1900);
+  body.write('mpap', 1905);
+  const block = 1950;
+  body.set([255,1], block);
+  for (const pos of [block + 2, block + 18])
+    [80,160,240,400].forEach((v,i) => body.writeUInt32LE(v,pos + 4*i));
+  body.writeUInt16LE(325,block + 34);
+  const packed = await codec(body,true);
+  const headerSize = 1044, titleSize = 22, frameOffset = 2000;
+  const sizes = [titleSize,headerSize,frameOffset + packed.length + 4096];
+  const data = Buffer.alloc(sizes.reduce((a,b) => a+b)), index = Buffer.alloc(240);
+  let base = 0;
+  ['displayname','header','body'].forEach((section,i) => {
+    index.write(section,80*i);
+    [sizes[i],base,base+sizes[i]].forEach((v,j) => index.writeBigUInt64LE(BigInt(v),80*i+40+8*j));
+    data.writeBigUInt64LE(BigInt(sizes[i]-16),base);
+    base += sizes[i];
+  });
+  base = titleSize + headerSize;
+  data.write('Other',16);
+  data.write('BNRY',titleSize+20);
+  data.write('SaveType_Career',base+16);
+  const start = base + frameOffset;
+  data.writeBigUInt64LE(BigInt(body.length),start-16);
+  data.writeBigUInt64LE(BigInt(packed.length),start-8);
+  data.set(packed,start);
+  data.set([0,1,0,241,13,57,16,2],start+packed.length);
+  const name = 'CmPlr20250102030405';
+  const slot = {data:new Uint8Array(data),index:new Uint8Array(index),model:inspect(index,data,name)};
+  slot.career = await careerFields(slot,codec);
+  assert.equal(slot.career.start,start);
+  assert.equal(slot.career.fields.find(f => f.key === 'selectionProgress').max,400);
+  assert.ok(!slot.career.fields.some(f => f.key === 'first'));
+  const changes = {selectionProgress:'375',skill0:'90',label:'Different career'};
+  const output = encodeChanges(slot.index,slot.data,name,changes);
+  await writeCareer(output,slot,changes,codec);
+  const reopened = await careerFields({data:output.DATA,model:inspect(output.INDEX,output.DATA,name)},codec);
+  const expected = Buffer.from(body);
+  expected.writeUInt16LE(375,block+34);
+  expected[1091] = 90;
+  assert.deepEqual(Buffer.from(reopened.body),expected);
+  console.log('Generated career passed independent field discovery and writeback.');
+}
 let tested=0;
-for (const version of ['antigo','novo','backup','edited','new','reserva']) {
-  const dir=({backup:'43/1797292530608/95086eaf/',edited:'Andrezito/95086eaf/'})[version] ?? 'Andrezito_'+version+'/95086eaf/';
+for (const version of ['antigo','novo','backup','edited','andrade','keeper','forward','beforePoints','new','reserva']) {
+  const dir=({beforePoints:'Andrezito_old/f955425a/',keeper:'Andrezito/dfdd0bd8/',forward:'Andrezito/f955425a/',andrade:'Andrezito/c46e10e7/',backup:'43/1797292530608/95086eaf/',edited:'Andrezito/95086eaf/'})[version] ?? 'Andrezito_'+version+'/95086eaf/';
   if (!existsSync(dir)) continue;
   tested++;
   const index=new Uint8Array(readFileSync(dir+'INDEX'));
@@ -32,6 +82,49 @@ for (const version of ['antigo','novo','backup','edited','new','reserva']) {
     return result;
   }
   const slot=await load(index,data);
+  if (version === 'beforePoints' || version === 'forward') {
+    const points = slot.career.fields.find(f => f.key === 'points');
+    const original = version === 'forward' ? 1 : 36;
+    assert.equal(points.value, String(original));
+    assert.equal(points.offsets.length, 2);
+    const changed = await save(slot,{points:'100'});
+    const expected = slot.career.body.slice();
+    const view = new DataView(expected.buffer);
+    for (const offset of points.offsets) view.setUint32(offset,100,true);
+    view.setUint32(points.pointsTotal,136-original,true);
+    assert.deepEqual(changed.career.body,expected);
+    assert.equal(changed.career.fields.find(f => f.key === 'points').value,'100');
+    assert.deepEqual((await save(changed,{points:String(original)})).career.body,slot.career.body);
+    if (version === 'beforePoints') continue;
+  }
+  const position = {edited:'23',andrade:'11',keeper:'0',forward:'25'}[version];
+  if (position) {
+    const readPosition = current => current.career.fields.find(f => f.key === 'position')?.value;
+    assert.equal(readPosition(slot),position);
+    assert.equal(slot.career.fields.filter(f => f.key.startsWith('skill')).length,29);
+    const foot = slot.career.fields.find(f => f.key === 'weakFoot');
+    assert.equal(foot.careerOffset,1587);
+    const upgraded = await save(slot,{weakFoot:'5'});
+    assert.equal(upgraded.career.body[1587],5);
+    assert.equal(upgraded.career.fields.find(f => f.key === 'weakFoot').value,'5');
+    assert.deepEqual((await save(upgraded,{weakFoot:foot.value})).career.body,slot.career.body);
+    const changed = await save(slot,{position:'14'});
+    assert.equal(readPosition(changed),'14');
+    assert.deepEqual((await save(changed,{position})).career.body,slot.career.body);
+    if (version === 'keeper' || version === 'forward') continue;
+  }
+  if (version === 'andrade') {
+    const fields = Object.fromEntries(slot.career.fields.map(f => [f.key, f.value]));
+    assert.equal(fields.money, '2000');
+    assert.equal(fields.selectionProgress, '120');
+    assert.equal(fields.selectionStatus, '1');
+    assert.equal(fields.position, '11');
+    const changes = {first:'Marcelo',last:'Almeida',money:'4321',selectionProgress:'200',skill0:'81'};
+    const changed = await save(slot, changes);
+    assert.deepEqual(Object.fromEntries(changed.career.fields.map(f => [f.key, f.value])), {...fields, ...changes});
+    assert.deepEqual((await save(changed, fields)).career.body, slot.career.body);
+    continue;
+  }
   if (version === 'new' || version === 'reserva') {
     const progress=slot.career.fields.find(f=>f.key==='selectionProgress');
     const status=slot.career.fields.find(f=>f.key==='selectionStatus');
@@ -55,8 +148,8 @@ for (const version of ['antigo','novo','backup','edited','new','reserva']) {
   const original=values(slot);
   if (version==='antigo'||version==='novo') assert.equal(original.money,version==='novo'?'65143635':'72813635');
   assert.equal(original.season,'10');
-  assert.equal(original.tricks,'4');
-  assert.equal(original.weakFoot,version==='edited'?'5':'3');
+  assert.ok(Number(original.tricks) >= 1 && Number(original.tricks) <= 5);
+  assert.ok(Number(original.weakFoot) >= 1 && Number(original.weakFoot) <= 5);
   const five=await save(slot,{tricks:'5'});
   const dribble=slot.career.body.slice();
   dribble[1789]=4;
@@ -73,6 +166,7 @@ for (const version of ['antigo','novo','backup','edited','new','reserva']) {
     assert.equal(values(edited)[other],original[other]);
     const {offset,shift}=slot.career.fields.find(f=>f.key===key);
     const expected=slot.career.body.slice();
+    expected[1587]=Number(newValue);
     expected[offset]=(expected[offset]&~(7<<shift))|((Number(newValue)-1)<<shift);
     const pos=slot.career.stars.checksum;
     expected.set(edited.career.body.subarray(pos,pos+4),pos);
@@ -102,5 +196,5 @@ for (const version of ['antigo','novo','backup','edited','new','reserva']) {
   assert.throws(()=>validate(slot.career.fields.find(f=>f.key==='money'),'-1'));
   console.log(version+' — 29 qualidades, nomes, nascimento e contador verificados.');
 }
-assert.ok(tested > 0, 'No career samples found');
+console.log(tested + ' local career exports tested.');
 

@@ -4,13 +4,19 @@
     /^FC\s*\d{2,4}\b/i.test(title);
 }
 
+export function slotDirectory(root: URL, entry: string): URL | null {
+  if (!entry || entry === '.' || entry === '..' || /[\\/]/.test(entry)) return null;
+  const dir = new URL(encodeURIComponent(entry) + '/', root);
+  return Switch.statSync(new URL('name', dir))?.size ? dir : null;
+}
+
 function hasCareerSlot(save: Switch.SaveData): boolean {
   let root: URL | undefined;
   try {
     root = save.mount();
     for (const entry of Switch.readDirSync(root) ?? []) {
-      if (!/^[a-f0-9]{8}$/i.test(entry)) continue;
-      const dir = new URL(entry + "/", root);
+      const dir = slotDirectory(root, entry);
+      if (!dir) continue;
       const name = new URL("name", dir);
       if (Switch.statSync(name)?.size !== 19) continue;
       const bytes = Switch.readFileSync(name);

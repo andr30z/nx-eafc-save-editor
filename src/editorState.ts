@@ -1,6 +1,7 @@
 import type { Slot, EditableField } from './types.ts';
 
 export const pageTitles = {
+  position: "Player Position",
   selectionStatus: "Squad Selection Status",
   rating: "Adjust Rating",
   stars: "Choose Star Rating",

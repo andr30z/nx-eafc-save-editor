@@ -40,7 +40,7 @@ export function starRecord(body: Uint8Array) {
         const record = rows + 156 * r;
         if ((uint(record + 130) & 0x7ffff) !== rawId) continue;
         if (result || recordsCrc(body, start, checksum) !== uint(checksum)) return null;
-        result = { record, start, checksum };
+        result = { record, start, checksum, hasPosition: fields.get('wZQU') === '579/5' };
       }
     }
   }
