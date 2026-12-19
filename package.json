@@ -8,6 +8,8 @@
     "author": "Homebrew",
     "type": "module",
     "scripts": {
+        "format": "eslint src test --fix && prettier --write src test",
+        "format:check": "eslint src test && prettier --check src test",
         "build": "npm run typecheck && esbuild src/app.tsx --loader:.wasm=binary --bundle --minify --platform=browser --target=es2020 --outfile=romfs/main.js && nxjs-nro --fat",
         "typecheck": "tsc --noEmit",
         "test": "node --experimental-strip-types test/career.mjs"
@@ -20,9 +22,12 @@
     "devDependencies": {
         "@nx.js/nro": "1.0.0-beta.8",
         "@nx.js/runtime": "1.0.0-beta.8",
+        "@stylistic/eslint-plugin": "5.10.0",
         "@types/react": "^18.3.32",
+        "@typescript-eslint/parser": "8.76.0",
         "esbuild": "0.25.12",
+        "eslint": "10.17.0",
+        "prettier": "3.8.3",
         "typescript": "^5.8.3"
     }
 }
-

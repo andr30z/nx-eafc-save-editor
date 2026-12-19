@@ -1,9 +1,14 @@
-import React from "react";
-import { Rect } from "react-tela";
-import { Label } from "./Label.tsx";
-import { hex, addressSteps, type EditorState } from "../editorState.ts";
+import React from 'react';
+import { Rect } from 'react-tela';
+import { Label } from './Label.tsx';
+import { hex, addressSteps, type EditorState } from '../editorState.ts';
 
-export function ByteEditor({ bytes, edits, offset, step }: Pick<EditorState, "bytes" | "edits" | "offset" | "step">) {
+export function ByteEditor({
+  bytes,
+  edits,
+  offset,
+  step,
+}: Pick<EditorState, 'bytes' | 'edits' | 'offset' | 'step'>) {
   const rowStart = Math.floor(offset / 8) * 8;
   return (
     <>
@@ -21,25 +26,20 @@ export function ByteEditor({ bytes, edits, offset, step }: Pick<EditorState, "by
               y={292}
               width={128}
               height={84}
-              fill={active ? "#83edb9" : "#23383d"}
+              fill={active ? '#83edb9' : '#23383d'}
             />
-            <Label
-              x={85 + column * 144}
-              y={311}
-              size={38}
-              color={active ? "#10221e" : "#edf4f2"}
-            >
+            <Label x={85 + column * 144} y={311} size={38} color={active ? '#10221e' : '#edf4f2'}>
               {hex(edits.get(address) ?? originalByte)}
             </Label>
           </React.Fragment>
         );
       })}
       <Label y={420}>
-        {"Original   " +
+        {'Original   ' +
           hex(bytes[offset]) +
-          "     ·     Step   " +
+          '     ·     Step   ' +
           addressSteps[step] +
-          " byte(s)     ·     Changes   " +
+          ' byte(s)     ·     Changes   ' +
           edits.size}
       </Label>
     </>

@@ -3,12 +3,14 @@ export interface Field {
   label: string;
   value: string;
 }
+
 export interface Section {
   start: number;
   end: number;
   size: number;
   row: number;
 }
+
 export interface SlotModel {
   sections: Record<string, Section>;
   label: string;
@@ -16,7 +18,9 @@ export interface SlotModel {
   kind: string;
   club?: string;
 }
+
 type NumericField = Field & { width: number; min: number; max: number };
+
 export type CareerField =
   | (NumericField & { offsets: number[]; pointsTotal?: number })
   | (NumericField & { starOffset: number })
@@ -33,13 +37,15 @@ export interface Career {
   fullPos?: number[];
   fullData?: number;
 }
+
 export interface Slot {
   dir: URL;
   slotName: string;
   index: Uint8Array;
   data: Uint8Array;
   model: SlotModel;
-  changes: Record<string,string>;
+  changes: Record<string, string>;
   career?: Career | null;
 }
+
 export type EditableField = Field | CareerField;
